@@ -52,7 +52,8 @@ body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:c
       .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); })
       .then(function (html) {
         var icono = document.querySelector('link[rel=icon]');
-        var shim = (icono ? icono.outerHTML : '') + '<script>(' + SHIM.toString() + ')(' + JSON.stringify(EXEC) + ');<\/script>';
+        var titulo = '<title>' + document.title.replace(/</g, '&lt;') + '</title>';
+        var shim = titulo + (icono ? icono.outerHTML : '') + '<script>(' + SHIM.toString() + ')(' + JSON.stringify(EXEC) + ');<\/script>';
         html = /<head[^>]*>/i.test(html) ? html.replace(/<head[^>]*>/i, function (m) { return m + shim; }) : shim + html;
         document.open(); document.write(html); document.close();
       })
