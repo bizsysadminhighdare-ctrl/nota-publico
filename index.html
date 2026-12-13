@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nota del público – Resultados en vivo</title>
+<style>
+body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#F4F3F9;color:#2B264E;font:600 15px/1.5 Montserrat,system-ui,-apple-system,"Segoe UI",sans-serif;text-align:center;padding:24px}
+#msg small{display:block;font-weight:400;color:#8C88A6;margin-top:6px}
+</style>
+</head>
+<body>
+<p id="msg">Cargando resultados…<small>IA para los Negocios · MBA USACH</small></p>
+<script>
+// Página pública de resultados. El diseño y los datos vienen de Apps Script;
+// las consultas van sin cookies de Google, así que funciona con una cuenta, varias o ninguna.
+(function () {
+  var EXEC = 'https://script.google.com/macros/s/AKfycbxBhWos7rLuOvin-H6PBX7gxUzM5eQhAFNaZwsnKuy0b9r3Wq16WEVNfl4GdOfAEYvm/exec';
+
+  var SHIM = function (EXEC) {
+    var MAP = { datosPantalla: 'datos', logosPantalla: 'logos' };
+    var enCurso = {};
+    function pedir(p) {
+      if (enCurso[p]) return enCurso[p];
+      var espera = p === 'datos' ? Math.random() * 700 : 0;   // desfase para no consultar todos a la vez
+      enCurso[p] = new Promise(function (r) { setTimeout(r, espera); })
+        .then(function () { return fetch(EXEC + '?p=' + p + '&t=' + Date.now(), { credentials: 'omit', cache: 'no-store' }); })
+        .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); });
+      enCurso[p].then(fin, fin);
+      function fin() { enCurso[p] = null; }
+      return enCurso[p];
+    }
+    function mk(h) {
+      return new Proxy({}, { get: function (_, k) {
+        if (k === 'withSuccessHandler') return function (f) { return mk({ s: f, f: h.f }); };
+        if (k === 'withFailureHandler') return function (f) { return mk({ s: h.s, f: f }); };
+        if (k === 'withUserObject') return function () { return mk(h); };
+        return function () {
+          var p = MAP[k];
+          if (!p) { if (h.f) h.f(new Error('Función no disponible: ' + String(k))); return; }
+          // Si falla, la página conserva los últimos datos y vuelve a intentar en el siguiente ciclo.
+          pedir(p).then(function (v) { if (h.s) h.s(v); }, function (e) { if (h.f) h.f(e); });
+        };
+      } });
+    }
+    window.google = { script: { run: mk({}) } };
+  };
+
+  function intentar(n) {
+    fetch(EXEC + '?p=pantalla&t=' + Date.now(), { credentials: 'omit', cache: 'no-store' })
+      .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); })
+      .then(function (html) {
+        var shim = '<script>(' + SHIM.toString() + ')(' + JSON.stringify(EXEC) + ');<\/script>';
+        html = /<head[^>]*>/i.test(html) ? html.replace(/<head[^>]*>/i, function (m) { return m + shim; }) : shim + html;
+        document.open(); document.write(html); document.close();
+      })
+      .catch(function () {
+        document.getElementById('msg').innerHTML = 'Conectando con los resultados…<small>Reintento automático en unos segundos</small>';
+        setTimeout(function () { intentar(n + 1); }, Math.min(15000, 2000 * (n + 1)));
+      });
+  }
+  intentar(0);
+})();
+</script>
+</body>
+</html>
